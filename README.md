@@ -3,38 +3,77 @@ Ansible Postgresql Role
 
 An ansible role for installing and configuring Postgresql client / server
 
+Requirements
+------------
+
+- Ansible 14 (ansible-core 2.21)
+- Ubuntu 24.04 or Debian 13 on the target
+
+The role needs no extra collections.
+
 Role Variables
 --------------
 
-```yaml
-postgresql_pgdg_repo: define if you wish to setup the PostgreSQL Global Development Group (PGDG) APT repository
-postgresql_server_install: define if you wish to install postgresql server
-postgresql_client_install: define if you wish to install postgresql client
-postgresql_pkg_version: define the postgresql version
-postgresql_extensions: define list of extension packages to install
-postgresql_ext_postgis_pkg_version: define version of postgis if used
-postgresql_data_directory: define postgres data directory path
-postgresql_admin_user: define postgres user
-postgresql_cluster_name: define cluster name
-postgresql_cluster_reset: define if you want to reset the pg cluster
-postgresql_locale: define default locale
-postgresql_encoding: define default encoding
-postgresql_conf_directory: define postgres configuration directory path
-postgresql_service_state: define if the postgresql services needs to be running
-postgresql_service_enabled: define if the postgresql service needs to be enabled
-postgresql_conf: define a dictionary that holds your postgres configuration
-postgresql_hba_conf: define your hba configuration
-postgresql_additional_confs: define list of additional configuration files
-```
+| Variable | Default | Meaning |
+|---|---|---|
+| `postgresql_pgdg_repo` | `true` | set up the apt repository of the PostgreSQL Global Development Group (PGDG) |
+| `postgresql_server_install` | `true` | install and configure the server; when `false`, the role leaves the configuration and the service alone |
+| `postgresql_client_install` | `true` | install the client |
+| `postgresql_pkg_version` | `'18'` | the PostgreSQL version |
+| `postgresql_extensions` | `[]` | extension packages to install |
+| `postgresql_ext_postgis_pkg_version` | empty | the PostGIS version, for use in `postgresql_extensions` |
+| `postgresql_data_directory` | `/var/lib/postgresql/<version>/<cluster name>` | the data directory; set `data_directory` in `postgresql_conf` to the same path |
+| `postgresql_admin_user` | `postgres` | the system user that owns the files |
+| `postgresql_cluster_name` | `main` | the cluster to configure; it must exist |
+| `postgresql_cluster_reset` | `false` | drop the cluster and create it again (see below) |
+| `postgresql_locale` | `en_US.UTF-8` | the locale the role generates, for new clusters and for the `lc_*` settings |
+| `postgresql_encoding` | `UTF-8` | the encoding of a cluster that is created by a reset |
+| `postgresql_conf_directory` | `/etc/postgresql/<version>/<cluster name>` | the configuration directory |
+| `postgresql_service_state` | `started` | the state of the `postgresql` service |
+| `postgresql_service_enabled` | `true` | start the service at boot |
+| `postgresql_conf` | see [`defaults/main.yml`](defaults/main.yml) | everything in `postgresql.conf`; your value replaces the whole dictionary |
+| `postgresql_hba_conf` | see [`defaults/main.yml`](defaults/main.yml) | the lines of `pg_hba.conf` |
+| `postgresql_additional_confs` | `[]` | extra configuration files: `foo.conf` renders your template `foo.conf.j2` to `conf.d/foo.conf`. Names must end in `.conf`, because PostgreSQL ignores other files |
+
+**`postgresql_cluster_reset: true` deletes all databases in the cluster, on every run.** Use it for one
+run and turn it off again.
 
 Example Playbook
--------------------------
+----------------
 
 ```yaml
 - hosts: servers
+  become: true
   roles:
-     - { role: MichaelRigart.postgresql, become: true }
+    - role: michaelrigart.postgresql
+      vars:
+        postgresql_pkg_version: '18'
 ```
+
+Upgrading from an older version of this role
+--------------------------------------------
+
+1. **The default PostgreSQL version is 18, it was 9.4.** On a host that already has a cluster of
+   another version, set `postgresql_pkg_version` to that version. Without it, the play installs the
+   packages of 18 and then fails, and the old cluster keeps running. To move to 18, create or upgrade
+   the cluster yourself. Do not leave two clusters on port 5432: only one of them starts, and it is
+   not always the same one.
+2. **Files in `postgresql_additional_confs` now take effect.** Older versions wrote them as
+   `conf.d/<name>.j2`, which PostgreSQL ignores. Check them before you upgrade: an invalid setting
+   stops the server at its next restart. The old `.j2` files stay, and are still ignored.
+3. The PGDG repository is now `/etc/apt/sources.list.d/pgdg.sources`, over https and with its own key.
+   The role removes the source file it used to write. The old key stays in apt's global keyring.
+4. The role generates `postgresql_locale`, and the default `lc_*` settings follow that variable. The
+   play fails when the system does not know the locale.
+5. `postgresql_cluster_reset` works again, and the default directories follow
+   `postgresql_cluster_name`.
+6. With `postgresql_server_install: false` the role no longer configures a server.
+
+Tests
+-----
+
+With Docker running, `tests/run.sh ubuntu:24.04` and `tests/run.sh debian:13` apply the role in a
+clean container and check the result.
 
 License
 -------
