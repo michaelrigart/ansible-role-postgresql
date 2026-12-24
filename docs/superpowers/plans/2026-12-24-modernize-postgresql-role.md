@@ -59,8 +59,8 @@ systemd container per system and runs small playbooks in it; CI calls the same s
 `defaults/main.yml`, `handlers/main.yml`, `meta/main.yml`, `templates/postgresql.conf.j2`.
 
 **Interfaces (used by tasks 2 and 3):**
-- `tests/check.sh <command> [args…]`: prints the command's output, exits with its status, or 1 on a
-  deprecation warning outside the three.
+- `tests/check.sh <command> [args…]`: prints the command's output and exits with its status, but with
+  `99` on a deprecation warning outside the three, whatever that status was.
 - `tests/run.sh <image>`: exits 0 when every case passes, and always removes its container. Inside it,
   `play <playbook> [args…]` runs `tests/<playbook>` in the container through `check.sh` and leaves the
   output in `$log`.
@@ -68,7 +68,9 @@ systemd container per system and runs small playbooks in it; CI calls the same s
 
 - [ ] **Step 1: Write the harness.** `Dockerfile`: `ARG BASE`, then systemd, systemd-sysv, dbus, sudo,
   python3, python3-venv and a venv in `/opt/ansible` with `requirements.txt`; no `policy-rc.d`; command
-  `/sbin/init`. `run.sh` mounts the repository read-only at `/role` and waits for systemd. Try
+  `/sbin/init`. Check `check.sh` on its own: a command that prints
+  `[DEPRECATION WARNING]: x has been deprecated.` and exits 2 gives `99`; one that prints the three
+  allowed warnings and exits 0 gives `0`; one that only exits 2 gives `2`. `run.sh` mounts the repository read-only at `/role` and waits for systemd. Try
   `--privileged --cgroupns=private --tmpfs /run --tmpfs /tmp` first.
 - [ ] **Step 2: Write the cases**, in this order in `run.sh`:
   1. `client_only.yml`: `postgresql_pgdg_repo: false`, `postgresql_server_install: false`, version 16 on
@@ -77,14 +79,18 @@ systemd container per system and runs small playbooks in it; CI calls the same s
   2. Write the old source file `apt_postgresql_org_pub_repos_apt.list` with the line the old role wrote,
      then `test.yml` (defaults), then `verify.yml`: `psql` as `postgres` gives major version `18` and
      `lc_messages` `en_US.UTF-8`; the old file does not exist. `apt-get update` prints no `W:` line.
-  3. Delete `/var/lib/apt/lists/apt.postgresql.org_*`, then `test.yml` again with
+  3. `test.yml` again, unchanged: the recap has `changed=0`.
+  4. Delete only the PGDG `*_Packages*` files from `/var/lib/apt/lists`, leaving `InRelease`, and check
+     that `apt-cache policy postgresql-18` no longer names `apt.postgresql.org`. Then `test.yml` with
      `-e '{"postgresql_pkg_version": 18, "postgresql_cluster_reset": "false"}'`: the recap has
-     `changed=0`, and `apt-cache policy postgresql-18` shows a PGDG candidate again.
+     `changed=0`, and `apt-cache policy postgresql-18` names `apt.postgresql.org` again.
 - [ ] **Step 3: See it fail** on the current role: `tests/run.sh debian:13` stops at `client_only.yml`
   on the removed `include`.
 - [ ] **Step 4: Write the role** as the spec's Design says, except the locale and the reset's cases,
   which task 2 proves. The cache refresh uses `cache_valid_time: 0` when the source changed or
-  `/var/lib/apt/lists` has no `apt.postgresql.org_*` file, else `3600`, and never reports a change.
+  `/var/lib/apt/lists` has no PGDG `main` package index for this release
+  (`apt.postgresql.org_*_<release>-pgdg_main_binary-*_Packages*`), else `3600`, and never reports a
+  change. `InRelease` alone does not count: a failed refresh can leave it behind.
 - [ ] **Step 5: Run** `tests/run.sh` for both images, and
   `tests/check.sh ansible-playbook --syntax-check -i tests/inventory tests/test.yml` and
   `tests/check.sh ansible-lint`. All exit 0. `verify.yml` needs the locale, so write that part here
@@ -109,7 +115,8 @@ systemd container per system and runs small playbooks in it; CI calls the same s
      `nl_BE.UTF-8`; the port is `5432` and `log_line_prefix` is `%t`; `postgresql@18-reporting.service`
      is running and `postgresql@18-main.service` is not; `pg_controldata` of `main` is unchanged.
   3. `test.yml --tags package -e postgresql_locale=C.UTF-8`: `changed=0`.
-  4. `test.yml --tags package -e postgresql_locale=xx_XX.UTF-8`: the play fails, and names the locale.
+  4. `test.yml --tags package -e postgresql_locale=xx_XX.UTF-8`: `check.sh` exits exactly `2`, Ansible's
+     status for a failed task, and the output names the locale. A `99` fails the case.
 - [ ] **Step 2: See each fail for its own reason.** Put back, one at a time, the old target name
   `conf.d/<name>.j2`, the reset as `postgres`, `main` in the default directories, a fixed
   `en_US.UTF-8` in the `lc_*` settings, and no check on the generated locale. Each breaks its case.
@@ -131,8 +138,12 @@ systemd container per system and runs small playbooks in it; CI calls the same s
   every run; set `postgresql_conf.data_directory` together with `postgresql_data_directory`; a section
   "Upgrading" with the six changes in behaviour, version first and `conf.d` second; how to run the
   tests. The example playbook uses current syntax.
-- [ ] **Step 3: Check.** `tests/check.sh ansible-lint` passes with the workflow in place, and every
-  variable in `defaults/main.yml` appears in the README.
+- [ ] **Step 3: Check.** `tests/check.sh ansible-lint` passes with the workflow in place. A one-off
+  script reads `ci.yml` and asserts both triggers, `contents: read`, both pinned action commits, the
+  two `check.sh` commands and `tests/run.sh` for both images. For every key in `defaults/main.yml`, the
+  README holds the key and its default. Read the "Upgrading" section against the spec's six changes and
+  the reset warning, one by one. All of it fails on the commit before this task. The workflow itself is
+  proven by its three jobs being green on the PR.
 - [ ] **Step 4: Commit** `Run lint and the role in GitHub Actions` and `Document the upgrade`.
 
 ### Finish
