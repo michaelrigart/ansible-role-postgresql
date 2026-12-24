@@ -1,6 +1,6 @@
 # Modernize the PostgreSQL role
 
-**Status:** In progress
+**Status:** Implemented
 **Sign-off:** Michael, 2026-12-24, asked to sign the spec and its mandate: "I follow your
 recommendations"
 **Size:** about 220 lines of non-test code, added plus deleted: `tasks/`, `defaults/`, `handlers/`,

@@ -66,13 +66,13 @@ systemd container per system and runs small playbooks in it; CI calls the same s
   output in `$log`.
 - Playbooks name the role as `role: "{{ playbook_dir | dirname }}"`.
 
-- [ ] **Step 1: Write the harness.** `Dockerfile`: `ARG BASE`, then systemd, systemd-sysv, dbus, sudo,
+- [x] **Step 1: Write the harness.** `Dockerfile`: `ARG BASE`, then systemd, systemd-sysv, dbus, sudo,
   python3, python3-venv and a venv in `/opt/ansible` with `requirements.txt`; no `policy-rc.d`; command
   `/sbin/init`. Check `check.sh` on its own: a command that prints
   `[DEPRECATION WARNING]: x has been deprecated.` and exits 2 gives `99`; one that prints the three
   allowed warnings and exits 0 gives `0`; one that only exits 2 gives `2`. `run.sh` mounts the repository read-only at `/role` and waits for systemd. Try
   `--privileged --cgroupns=private --tmpfs /run --tmpfs /tmp` first.
-- [ ] **Step 2: Write the cases**, in this order in `run.sh`:
+- [x] **Step 2: Write the cases**, in this order in `run.sh`:
   1. `client_only.yml`: `postgresql_pgdg_repo: false`, `postgresql_server_install: false`, version 16 on
      Ubuntu and 17 on Debian. Assert that `package_facts` has `postgresql-client-<version>` and no
      `postgresql-<version>`. A second play in the same file applies the role again with the same
@@ -86,19 +86,19 @@ systemd container per system and runs small playbooks in it; CI calls the same s
      that `apt-cache policy postgresql-18` no longer names `apt.postgresql.org`. Then `test.yml` with
      `-e '{"postgresql_pkg_version": 18, "postgresql_cluster_reset": "false"}'`: the recap has
      `changed=0`, and `apt-cache policy postgresql-18` names `apt.postgresql.org` again.
-- [ ] **Step 3: See it fail** on the current role: `tests/run.sh debian:13` stops at `client_only.yml`
+- [x] **Step 3: See it fail** on the current role: `tests/run.sh debian:13` stops at `client_only.yml`
   on the removed `include`.
-- [ ] **Step 4: Write the role** as the spec's Design says, except the locale and the reset's cases,
+- [x] **Step 4: Write the role** as the spec's Design says, except the locale and the reset's cases,
   which task 2 proves. The cache refresh uses `cache_valid_time: 0` only when
   `postgresql_pgdg_repo` is true and either the source changed or `/var/lib/apt/lists` has no PGDG
   `main` package index for this release
   (`apt.postgresql.org_*_<release>-pgdg_main_binary-*_Packages*`); else `3600`. It never reports a
   change. `InRelease` alone does not count: a failed refresh can leave it behind.
-- [ ] **Step 5: Run** `tests/run.sh` for both images, and
+- [x] **Step 5: Run** `tests/run.sh` for both images, and
   `tests/check.sh ansible-playbook --syntax-check -i tests/inventory tests/test.yml` and
   `tests/check.sh ansible-lint`. All exit 0. `verify.yml` needs the locale, so write that part here
   too if the server does not start without it.
-- [ ] **Step 6: Commit** `Bring the role up to date with ansible-core 2.21`.
+- [x] **Step 6: Commit** `Bring the role up to date with ansible-core 2.21`.
 
 ### Task 2: Extra configuration, cluster reset and the locale
 
@@ -107,7 +107,7 @@ systemd container per system and runs small playbooks in it; CI calls the same s
 **Files:** create `tests/extra_conf.yml`, `tests/templates/extra.conf.j2`, `tests/reset.yml`; modify
 `tests/run.sh`, `tasks/configuration.yml`, `tasks/package.yml`, `defaults/main.yml`.
 
-- [ ] **Step 1: Write the cases:**
+- [x] **Step 1: Write the cases:**
   1. `extra_conf.yml` with `postgresql_additional_confs: [extra.conf]`, whose template holds
      `work_mem = 8765kB`: `SHOW work_mem` gives `8765kB`.
   2. `reset.yml`: before the role, stop `postgresql@18-main`, set its `start.conf` to `manual`, record
@@ -120,11 +120,11 @@ systemd container per system and runs small playbooks in it; CI calls the same s
   3. `test.yml --tags package -e postgresql_locale=C.UTF-8`: `changed=0`.
   4. `test.yml --tags package -e postgresql_locale=xx_XX.UTF-8`: `check.sh` exits exactly `2`, Ansible's
      status for a failed task, and the output names the locale. A `99` fails the case.
-- [ ] **Step 2: See each fail for its own reason.** Put back, one at a time, the old target name
+- [x] **Step 2: See each fail for its own reason.** Put back, one at a time, the old target name
   `conf.d/<name>.j2`, the reset as `postgres`, `main` in the default directories, a fixed
   `en_US.UTF-8` in the `lc_*` settings, and no check on the generated locale. Each breaks its case.
-- [ ] **Step 3: Finish the role** until every case passes on both images; lint and syntax check pass.
-- [ ] **Step 4: Commit** `Fix extra configuration files, cluster reset and the locale`.
+- [x] **Step 3: Finish the role** until every case passes on both images; lint and syntax check pass.
+- [x] **Step 4: Commit** `Fix extra configuration files, cluster reset and the locale`.
 
 ### Task 3: CI and the README
 
@@ -132,22 +132,22 @@ systemd container per system and runs small playbooks in it; CI calls the same s
 
 **Files:** create `.github/workflows/ci.yml`; modify `README.md`.
 
-- [ ] **Step 1: Workflow.** On `pull_request` and on `push` to `master`; `permissions: contents: read`.
+- [x] **Step 1: Workflow.** On `pull_request` and on `push` to `master`; `permissions: contents: read`.
   Job `lint` (ubuntu-24.04, Python 3.13): install `tests/requirements.txt`, then the two `check.sh`
   commands of task 1. Job `role`: matrix over `ubuntu:24.04` and `debian:13`, `fail-fast: false`,
   running `tests/run.sh ${{ matrix.image }}`.
-- [ ] **Step 2: README.** Requirements (Ansible and system versions); every variable with its default;
+- [x] **Step 2: README.** Requirements (Ansible and system versions); every variable with its default;
   names in `postgresql_additional_confs` end in `.conf`; bold warning that a reset wipes the cluster on
   every run; set `postgresql_conf.data_directory` together with `postgresql_data_directory`; a section
   "Upgrading" with the six changes in behaviour, version first and `conf.d` second; how to run the
   tests. The example playbook uses current syntax.
-- [ ] **Step 3: Check.** `tests/check.sh ansible-lint` passes with the workflow in place. A one-off
+- [x] **Step 3: Check.** `tests/check.sh ansible-lint` passes with the workflow in place. A one-off
   script reads `ci.yml` and asserts both triggers, `contents: read`, both pinned action commits, the
   two `check.sh` commands and `tests/run.sh` for both images. For every key in `defaults/main.yml`, the
   README holds the key and its default. Read the "Upgrading" section against the spec's six changes and
   the reset warning, one by one. All of it fails on the commit before this task. The workflow itself is
   proven by its three jobs being green on the PR.
-- [ ] **Step 4: Commit** `Run lint and the role in GitHub Actions` and `Document the upgrade`.
+- [x] **Step 4: Commit** `Run lint and the role in GitHub Actions` and `Document the upgrade`.
 
 ### Finish
 
