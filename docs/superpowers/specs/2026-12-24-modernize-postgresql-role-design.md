@@ -179,3 +179,12 @@ in any checkout directory.
 - **`conf.d` files that never applied now do.** An invalid one stops the server at the next restart.
   This is the second upgrade note.
 - **PGDG or Docker Hub is unreachable:** CI fails without a fault in the role; a rerun settles it.
+
+## Decisions made without you
+
+1. **One PR, although the change is larger than estimated.** It is 331 lines of non-test code (229 added,
+   102 deleted) against an estimate of about 220, just past the half-again mark where a split is due.
+   The options were to split off the workflow and README, or to keep one PR. I kept one: the role does
+   not load until all its files have changed, so no part of it works or can be tested alone, and the
+   workflow is 38 of those lines. The rest of the overrun is command arguments and locale steps written one per
+   line. To reverse it, ask for the workflow and README in a PR of their own.
