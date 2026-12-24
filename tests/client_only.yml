@@ -20,10 +20,18 @@
           - ('postgresql-client-' ~ postgresql_pkg_version) in ansible_facts['packages']
           - ('postgresql-' ~ postgresql_pkg_version) not in ansible_facts['packages']
 
-    - name: Apply the role again
+    - name: Make the apt cache fresh
+      ansible.builtin.file:
+        path: /var/lib/apt/lists
+        state: touch
+        mode: "0755"
+
+    - name: Preview the role again
       ansible.builtin.include_role:
         name: "{{ playbook_dir | dirname }}"
+        apply:
+          check_mode: true
 
-    - name: Check that a fresh apt cache is left alone
+    - name: Check that no refresh of the apt cache is due
       ansible.builtin.assert:
         that: not postgresql_apt_cache.cache_updated
