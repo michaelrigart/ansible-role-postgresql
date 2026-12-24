@@ -1,14 +1,17 @@
 ---
-
-- include: package.yml
+- name: Install the packages
+  ansible.builtin.import_tasks: package.yml
   tags: package
 
-- include: configuration.yml
+- name: Configure the server
+  ansible.builtin.import_tasks: configuration.yml
+  when: postgresql_server_install | bool
   tags: configuration
 
-- name: start/stop postgresql service
-  service:
+- name: Manage the postgresql service
+  ansible.builtin.service:
     name: postgresql
-    state: '{{ postgresql_service_state }}'
-    enabled: '{{ postgresql_service_enabled }}'
+    state: "{{ postgresql_service_state }}"
+    enabled: "{{ postgresql_service_enabled }}"
+  when: postgresql_server_install | bool
   tags: service

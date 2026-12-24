@@ -2,18 +2,18 @@
 postgresql_pgdg_repo: true
 postgresql_server_install: true
 postgresql_client_install: true
-postgresql_pkg_version: 9.4
+postgresql_pkg_version: '18'
 postgresql_extensions: []
 postgresql_ext_postgis_pkg_version:
 postgresql_data_directory: '/var/lib/postgresql/{{ postgresql_pkg_version }}/main'
 postgresql_admin_user: 'postgres'
-postgresql_cluster_name:
-postgresql_cluster_reset:
+postgresql_cluster_name: main
+postgresql_cluster_reset: false
 postgresql_locale: 'en_US.UTF-8'
 postgresql_encoding: 'UTF-8'
 postgresql_conf_directory: '/etc/postgresql/{{ postgresql_pkg_version }}/main'
 postgresql_service_state: started
-postgresql_service_enabled: yes
+postgresql_service_enabled: true
 postgresql_conf:
   data_directory: "'/var/lib/postgresql/{{ postgresql_pkg_version }}/main'"
   hba_file: "'{{ postgresql_conf_directory }}/pg_hba.conf'"

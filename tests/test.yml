@@ -1,3 +1,6 @@
-- hosts: all
+---
+- name: Install PostgreSQL with the defaults
+  hosts: all
+  become: true
   roles:
-    - { role: ../../ansible-role-postgresql, become: true }
+    - role: "{{ playbook_dir | dirname }}"

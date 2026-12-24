@@ -1,58 +1,75 @@
 ---
-
-- name: make sure the postgres data directory exists
-  file:
-    path: '{{ postgresql_data_directory }}'
-    owner: '{{ postgresql_admin_user }}'
-    group: '{{ postgresql_admin_user }}'
+- name: Create the data directory
+  ansible.builtin.file:
+    path: "{{ postgresql_data_directory }}"
+    owner: "{{ postgresql_admin_user }}"
+    group: "{{ postgresql_admin_user }}"
     state: directory
-    mode: 0700
+    mode: "0700"
 
-- name: reset the cluster - drop the existing one
-  shell: 'pg_dropcluster --stop {{ postgresql_pkg_version }} {{ postgresql_cluster_name }}'
+- name: Drop the existing cluster
+  ansible.builtin.command:
+    argv:
+      - pg_dropcluster
+      - --stop
+      - "{{ postgresql_pkg_version }}"
+      - "{{ postgresql_cluster_name }}"
   become: true
-  bocome_user: '{{ postgresql_admin_user }}'
-  when: postgresql_cluster_reset
+  become_user: "{{ postgresql_admin_user }}"
+  changed_when: true
+  when: postgresql_cluster_reset | bool
 
-- name: reset the cluster - create a new one (with specified encoding and locale)
-  shell: 'pg_createcluster --start --locale {{ postgresql_locale }} -e {{ postgresql_encoding }} -d {{ postgresql_data_directory }} {{ postgresql_pkg_version }} {{ postgresql_cluster_name }}'
+- name: Create a new cluster with the configured encoding and locale
+  ansible.builtin.command:
+    argv:
+      - pg_createcluster
+      - --start
+      - --locale
+      - "{{ postgresql_locale }}"
+      - --encoding
+      - "{{ postgresql_encoding }}"
+      - --datadir
+      - "{{ postgresql_data_directory }}"
+      - "{{ postgresql_pkg_version }}"
+      - "{{ postgresql_cluster_name }}"
   become: true
-  become_user: '{{ postgresql_admin_user }}'
-  when: postgresql_cluster_reset
+  become_user: "{{ postgresql_admin_user }}"
+  changed_when: true
+  when: postgresql_cluster_reset | bool
 
-- name: update pg_hba.conf
-  template:
+- name: Write pg_hba.conf
+  ansible.builtin.template:
     src: pg_hba.conf.j2
-    dest: '{{ postgresql_conf_directory }}/pg_hba.conf'
-    owner: '{{ postgresql_admin_user }}'
-    group: '{{ postgresql_admin_user }}'
-    mode: 0640
+    dest: "{{ postgresql_conf_directory }}/pg_hba.conf"
+    owner: "{{ postgresql_admin_user }}"
+    group: "{{ postgresql_admin_user }}"
+    mode: "0640"
   notify: postgresql_restart
 
-- name: update postgresql.conf
-  template:
+- name: Write postgresql.conf
+  ansible.builtin.template:
     src: postgresql.conf.j2
-    dest: '{{ postgresql_conf_directory }}/postgresql.conf'
-    owner: '{{ postgresql_admin_user }}'
-    group: '{{ postgresql_admin_user }}'
-    mode: 0640
+    dest: "{{ postgresql_conf_directory }}/postgresql.conf"
+    owner: "{{ postgresql_admin_user }}"
+    group: "{{ postgresql_admin_user }}"
+    mode: "0640"
   notify: postgresql_restart
 
-- name: create folder for additional configuration files
-  file:
-    name: '{{ postgresql_conf_directory }}/conf.d'
+- name: Create the directory for additional configuration files
+  ansible.builtin.file:
+    path: "{{ postgresql_conf_directory }}/conf.d"
     state: directory
-    owner: '{{ postgresql_admin_user }}'
-    group: '{{ postgresql_admin_user }}'
-    mode: 0755
+    owner: "{{ postgresql_admin_user }}"
+    group: "{{ postgresql_admin_user }}"
+    mode: "0755"
   notify: postgresql_restart
 
-- name: set additional configuration files
-  template:
-    src: '{{ item }}.j2'
-    dest: '{{ postgresql_conf_directory }}/conf.d/{{ item }}.j2'
-    owner: '{{ postgresql_admin_user }}'
-    group: '{{ postgresql_admin_user }}'
-    mode: 0640
-  with_items: '{{ postgresql_additional_confs }}'
+- name: Write the additional configuration files
+  ansible.builtin.template:
+    src: "{{ item }}.j2"
+    dest: "{{ postgresql_conf_directory }}/conf.d/{{ item }}.j2"
+    owner: "{{ postgresql_admin_user }}"
+    group: "{{ postgresql_admin_user }}"
+    mode: "0640"
+  loop: "{{ postgresql_additional_confs }}"
   notify: postgresql_restart
