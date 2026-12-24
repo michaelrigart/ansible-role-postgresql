@@ -14,8 +14,8 @@ Ubuntu 24.04 or Debian 13. This change fixes both. Beyond syntax, Michael signs:
 - a generated `postgresql_locale`, which the default `lc_*` settings follow;
 - extra configuration files, cluster reset and client-only installs, broken today, start working;
 - CI that lints, checks syntax and runs the role on both systems, with the dependencies listed below;
-- one exception to "no deprecation warnings", for warnings any role gets: Ansible's own `oneline` and
-  `tree` plugins (from `ansible-lint`) and its `cryptography` library.
+- an exception to "no deprecation warnings" for exactly three that any role gets: Ansible's own
+  `oneline` and `tree` plugins, and the DSA import in its `cryptography` library.
 
 ## Mandate
 - **Goal.** The role installs and configures a working PostgreSQL on Ubuntu 24.04 and Debian 13 with
@@ -23,8 +23,8 @@ Ubuntu 24.04 or Debian 13. This change fixes both. Beyond syntax, Michael signs:
 - **Done when.**
   1. `tests/run.sh ubuntu:24.04` and `tests/run.sh debian:13` pass every case under Tests.
   2. `ansible-playbook --syntax-check -i tests/inventory tests/test.yml` and `ansible-lint` exit 0,
-     and neither the syntax check nor the runs of item 1 print an Ansible `[DEPRECATION WARNING]`. The
-     exception in the Summary covers no finding of an `ansible-lint` rule.
+     and neither they nor the runs of item 1 print a deprecation warning other than the three named in
+     the Summary. CI fails on any other one, from any of these commands.
   3. A GitHub Actions workflow runs items 1 and 2 on every pull request, and is green on this one.
   4. The README names every change in behaviour listed below.
 - **May touch.** Only `michaelrigart/ansible-role-postgresql`, on `feat/modernize`. No sibling role,
@@ -109,7 +109,8 @@ they do now. All modules use their full `ansible.builtin` names. Flags go throug
 **Defaults.** `postgresql_pkg_version: '18'`, `postgresql_cluster_name: main` and
 `postgresql_cluster_reset: false`. The default data and configuration directories, `data_directory`
 and `external_pid_file` use `postgresql_cluster_name` where they said `main`, so a reset of another
-cluster never touches `main`. The four `lc_*` settings use `postgresql_locale`. Everything else keeps
+cluster never touches the files of `main`. The service task still restarts every cluster that starts
+automatically, as now. The four `lc_*` settings use `postgresql_locale`. Everything else keeps
 its value, `md5` in `pg_hba.conf` included: it also accepts SCRAM passwords.
 
 **Handler.** Renamed for the linter, with `listen: postgresql_restart`, so that playbooks that notify
@@ -140,7 +141,7 @@ system. Package versions live in `tests/requirements.txt`, used by both.
 
 `tests/run.sh <image>` builds a systemd container from `tests/Dockerfile`, runs the playbooks inside
 it against `localhost`, and removes it. It fails on a failed play, a failed assertion or a deprecation
-warning. In one container, in order:
+warning outside the exception; CI applies the same filter to the syntax check and to `ansible-lint`. In one container, in order:
 
 | Case | Passes when |
 |---|---|
@@ -148,7 +149,7 @@ warning. In one container, in order:
 | Defaults, with an old `.list` file in place | PostgreSQL 18 answers a query, `lc_messages` is `en_US.UTF-8`, the old file is gone and `apt-get update` prints no warning |
 | Same playbook again | the recap says `changed=0` |
 | `postgresql_additional_confs: [extra.conf]` | `SHOW work_mem` gives the value from that file |
-| Reset of a second cluster `reporting` that holds a marker database, with `postgresql_locale: nl_BE.UTF-8` and `main` stopped | the marker is gone, the data of `main` is untouched, `lc_messages` and the collation are `nl_BE.UTF-8`, `postgresql@18-reporting` is active and runs the role's configuration |
+| Reset of a second cluster `reporting` that holds a marker database, with `postgresql_locale: nl_BE.UTF-8`; the fixture first stops `main` and sets its `start.conf` to `manual`, so that a restart leaves port 5432 to `reporting` | the marker is gone, `main` is still down and its data directory unchanged, `lc_messages` and the collation are `nl_BE.UTF-8`, `postgresql@18-reporting` is active and runs the role's configuration |
 
 `tests/test.yml` stays the default playbook and finds the role from its own location, so that it works
 in any checkout directory.
