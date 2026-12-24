@@ -109,8 +109,8 @@ they do now. All modules use their full `ansible.builtin` names. Flags go throug
 **Defaults.** `postgresql_pkg_version: '18'`, `postgresql_cluster_name: main` and
 `postgresql_cluster_reset: false`. The default data and configuration directories, `data_directory`
 and `external_pid_file` use `postgresql_cluster_name` where they said `main`, so a reset of another
-cluster never touches the files of `main`. The service task still restarts every cluster that starts
-automatically, as now. The four `lc_*` settings use `postgresql_locale`. Everything else keeps
+cluster never touches the files of `main`. The restart handler still restarts every cluster that
+starts automatically, as now. The four `lc_*` settings use `postgresql_locale`. Everything else keeps
 its value, `md5` in `pg_hba.conf` included: it also accepts SCRAM passwords.
 
 **Handler.** Renamed for the linter, with `listen: postgresql_restart`, so that playbooks that notify
