@@ -184,7 +184,7 @@ in any checkout directory.
 
 1. **One PR, although the change is larger than estimated.** It is 331 lines of non-test code (229 added,
    102 deleted) against an estimate of about 220, just past the half-again mark where a split is due.
-   The options were to split off the workflow and README, or to keep one PR. I kept one: the role does
-   not load until all its files have changed, so no part of it works or can be tested alone, and the
-   workflow is only 35 of those lines. To reverse it, ask for the workflow and README in a PR of their
-   own.
+   The options were to split it, for example the reset, extra files and locale after the first commit, or
+   to keep one PR. I kept one: the overrun is small, a first PR alone would document features that are
+   still broken, and CI and the upgrade notes stay with the behaviour they cover. To reverse it, ask for
+   the workflow and README in a PR of their own.
