@@ -9,7 +9,8 @@ Requirements
 - Ansible 14 (ansible-core 2.21)
 - Ubuntu 24.04 or Debian 13 on the target
 
-The role needs no extra collections.
+The role needs no extra collections. A first run with `--check` needs the package `python3-debian` on the
+target, which a normal run installs.
 
 Role Variables
 --------------
