@@ -186,5 +186,5 @@ in any checkout directory.
    102 deleted) against an estimate of about 220, just past the half-again mark where a split is due.
    The options were to split off the workflow and README, or to keep one PR. I kept one: the role does
    not load until all its files have changed, so no part of it works or can be tested alone, and the
-   workflow is 38 of those lines. The rest of the overrun is command arguments and locale steps written one per
-   line. To reverse it, ask for the workflow and README in a PR of their own.
+   workflow is only 35 of those lines. To reverse it, ask for the workflow and README in a PR of their
+   own.
