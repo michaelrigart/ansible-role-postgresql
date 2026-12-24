@@ -9,16 +9,13 @@
 ## Summary
 
 The role does not load on ansible-core 2.21, and its defaults do not start PostgreSQL on a clean
-Ubuntu 24.04 or Debian 13. After this change it does both, checked in containers and in CI.
-
-What Michael signs, beyond syntax:
-- the default version goes from 9.4 to 18, and the repository entry becomes a signed deb822 source;
-- the role generates the locale in `postgresql_locale`, and the default `lc_*` settings follow it;
+Ubuntu 24.04 or Debian 13. This change fixes both. Beyond syntax, Michael signs:
+- default version 18 instead of 9.4, and a signed deb822 entry for the repository;
+- a generated `postgresql_locale`, which the default `lc_*` settings follow;
 - extra configuration files, cluster reset and client-only installs, broken today, start working;
-- CI runs lint and syntax check, and also the role itself on both systems, with the pinned
-  dependencies listed in the mandate;
-- one exception to "no deprecation warnings": `ansible-lint` prints warnings about Ansible's own
-  `oneline` and `tree` plugins and the `cryptography` library. They appear for any role.
+- CI that lints, checks syntax and runs the role on both systems, with the dependencies listed below;
+- one exception to "no deprecation warnings": `ansible-lint` prints some about Ansible's own `oneline`
+  and `tree` plugins and the `cryptography` library, for any role.
 
 ## Mandate
 - **Goal.** The role installs and configures a working PostgreSQL on Ubuntu 24.04 and Debian 13 with
