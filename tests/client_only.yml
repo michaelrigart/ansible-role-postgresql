@@ -14,9 +14,15 @@
     - name: List the installed packages
       ansible.builtin.package_facts:
 
-    - name: Check that only the client is installed
+    - name: Look for the PGDG repository
+      ansible.builtin.stat:
+        path: /etc/apt/sources.list.d/pgdg.sources
+      register: pgdg_source
+
+    - name: Check that only the client is installed, without PGDG
       ansible.builtin.assert:
         that:
+          - not pgdg_source.stat.exists
           - ('postgresql-client-' ~ postgresql_pkg_version) in ansible_facts['packages']
           - ('postgresql-' ~ postgresql_pkg_version) not in ansible_facts['packages']
 

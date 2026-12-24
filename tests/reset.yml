@@ -20,10 +20,13 @@
         group: postgres
         mode: "0644"
 
-    - name: Read the state of main
-      ansible.builtin.command: /usr/lib/postgresql/18/bin/pg_controldata /var/lib/postgresql/18/main
+    - name: Read the files of main
+      ansible.builtin.find:
+        paths: /var/lib/postgresql/18/main
+        recurse: true
+        hidden: true
+        get_checksum: true
       register: main_before
-      changed_when: false
 
     - name: Create the second cluster
       ansible.builtin.command: pg_createcluster --start 18 reporting
@@ -56,10 +59,13 @@
       register: reporting
       changed_when: false
 
-    - name: Read the state of main again
-      ansible.builtin.command: /usr/lib/postgresql/18/bin/pg_controldata /var/lib/postgresql/18/main
+    - name: Read the files of main again
+      ansible.builtin.find:
+        paths: /var/lib/postgresql/18/main
+        recurse: true
+        hidden: true
+        get_checksum: true
       register: main_after
-      changed_when: false
 
     - name: List the services
       ansible.builtin.service_facts:
@@ -68,6 +74,9 @@
       ansible.builtin.assert:
         that:
           - reporting.stdout == '0|nl_BE.UTF-8|nl_BE.UTF-8|5432|%t'
-          - main_after.stdout == main_before.stdout
+          - main_before.matched > 0
+          - >-
+            main_after.files | items2dict(key_name='path', value_name='checksum')
+            == main_before.files | items2dict(key_name='path', value_name='checksum')
           - ansible_facts['services']['postgresql@18-reporting.service']['state'] == 'running'
           - ansible_facts['services']['postgresql@18-main.service']['state'] | default('absent') != 'running'
