@@ -75,7 +75,8 @@ systemd container per system and runs small playbooks in it; CI calls the same s
 - [ ] **Step 2: Write the cases**, in this order in `run.sh`:
   1. `client_only.yml`: `postgresql_pgdg_repo: false`, `postgresql_server_install: false`, version 16 on
      Ubuntu and 17 on Debian. Assert that `package_facts` has `postgresql-client-<version>` and no
-     `postgresql-<version>`.
+     `postgresql-<version>`. Run it a second time: the modification time of
+     `/var/cache/apt/pkgcache.bin` stays the same, so a fresh cache is not refreshed without PGDG.
   2. Write the old source file `apt_postgresql_org_pub_repos_apt.list` with the line the old role wrote,
      then `test.yml` (defaults), then `verify.yml`: `psql` as `postgres` gives major version `18` and
      `lc_messages` `en_US.UTF-8`; the old file does not exist. `apt-get update` prints no `W:` line.
@@ -87,9 +88,10 @@ systemd container per system and runs small playbooks in it; CI calls the same s
 - [ ] **Step 3: See it fail** on the current role: `tests/run.sh debian:13` stops at `client_only.yml`
   on the removed `include`.
 - [ ] **Step 4: Write the role** as the spec's Design says, except the locale and the reset's cases,
-  which task 2 proves. The cache refresh uses `cache_valid_time: 0` when the source changed or
-  `/var/lib/apt/lists` has no PGDG `main` package index for this release
-  (`apt.postgresql.org_*_<release>-pgdg_main_binary-*_Packages*`), else `3600`, and never reports a
+  which task 2 proves. The cache refresh uses `cache_valid_time: 0` only when
+  `postgresql_pgdg_repo` is true and either the source changed or `/var/lib/apt/lists` has no PGDG
+  `main` package index for this release
+  (`apt.postgresql.org_*_<release>-pgdg_main_binary-*_Packages*`); else `3600`. It never reports a
   change. `InRelease` alone does not count: a failed refresh can leave it behind.
 - [ ] **Step 5: Run** `tests/run.sh` for both images, and
   `tests/check.sh ansible-playbook --syntax-check -i tests/inventory tests/test.yml` and
