@@ -14,8 +14,8 @@ Ubuntu 24.04 or Debian 13. This change fixes both. Beyond syntax, Michael signs:
 - a generated `postgresql_locale`, which the default `lc_*` settings follow;
 - extra configuration files, cluster reset and client-only installs, broken today, start working;
 - CI that lints, checks syntax and runs the role on both systems, with the dependencies listed below;
-- one exception to "no deprecation warnings": `ansible-lint` prints some about Ansible's own `oneline`
-  and `tree` plugins and the `cryptography` library, for any role.
+- one exception to "no deprecation warnings", for warnings any role gets: Ansible's own `oneline` and
+  `tree` plugins (from `ansible-lint`) and its `cryptography` library.
 
 ## Mandate
 - **Goal.** The role installs and configures a working PostgreSQL on Ubuntu 24.04 and Debian 13 with
@@ -23,8 +23,8 @@ Ubuntu 24.04 or Debian 13. This change fixes both. Beyond syntax, Michael signs:
 - **Done when.**
   1. `tests/run.sh ubuntu:24.04` and `tests/run.sh debian:13` pass every case under Tests.
   2. `ansible-playbook --syntax-check -i tests/inventory tests/test.yml` and `ansible-lint` exit 0,
-     and neither the syntax check nor the runs of item 1 print a deprecation warning. For
-     `ansible-lint`, the exception in the Summary holds; its rules on deprecated use do not.
+     and neither the syntax check nor the runs of item 1 print an Ansible `[DEPRECATION WARNING]`. The
+     exception in the Summary covers no finding of an `ansible-lint` rule.
   3. A GitHub Actions workflow runs items 1 and 2 on every pull request, and is green on this one.
   4. The README names every change in behaviour listed below.
 - **May touch.** Only `michaelrigart/ansible-role-postgresql`, on `feat/modernize`. No sibling role,
