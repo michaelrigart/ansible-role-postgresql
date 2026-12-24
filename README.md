@@ -9,8 +9,8 @@ Requirements
 - Ansible 14 (ansible-core 2.21)
 - Ubuntu 24.04 or Debian 13 on the target
 
-The role needs no extra collections. A first run with `--check` needs the package `python3-debian` on the
-target, which a normal run installs.
+The role needs no extra collections. `--check` works once the role has run. On a host set up by an older
+version of the role, install `python3-debian` first.
 
 Role Variables
 --------------
@@ -25,19 +25,20 @@ Role Variables
 | `postgresql_ext_postgis_pkg_version` | empty | the PostGIS version, for use in `postgresql_extensions` |
 | `postgresql_data_directory` | `/var/lib/postgresql/<version>/<cluster name>` | the data directory; set `data_directory` in `postgresql_conf` to the same path |
 | `postgresql_admin_user` | `postgres` | the system user that owns the files |
-| `postgresql_cluster_name` | `main` | the cluster to configure; it must exist |
+| `postgresql_cluster_name` | `main` | the cluster to configure; it must exist. Beside another cluster, set your own `port` in `postgresql_conf`: the default is 5432, and two clusters on one port do not both start |
 | `postgresql_cluster_reset` | `false` | drop the cluster and create it again (see below) |
-| `postgresql_locale` | `en_US.UTF-8` | the locale the role generates, for new clusters and for the `lc_*` settings |
+| `postgresql_locale` | `en_US.UTF-8` | the locale the role generates, for the `lc_*` settings and for a cluster created by a reset. The first cluster, which the package creates, sorts by the system's locale |
 | `postgresql_encoding` | `UTF-8` | the encoding of a cluster that is created by a reset |
 | `postgresql_conf_directory` | `/etc/postgresql/<version>/<cluster name>` | the configuration directory |
 | `postgresql_service_state` | `started` | the state of the `postgresql` service |
 | `postgresql_service_enabled` | `true` | start the service at boot |
 | `postgresql_conf` | see [`defaults/main.yml`](defaults/main.yml) | everything in `postgresql.conf`; your value replaces the whole dictionary |
 | `postgresql_hba_conf` | see [`defaults/main.yml`](defaults/main.yml) | the lines of `pg_hba.conf` |
-| `postgresql_additional_confs` | `[]` | extra configuration files: `foo.conf` renders your template `foo.conf.j2` to `conf.d/foo.conf`. Names must end in `.conf`, because PostgreSQL ignores other files |
+| `postgresql_additional_confs` | `[]` | extra configuration files: `foo.conf` renders your template `foo.conf.j2` to `conf.d/foo.conf`. Names must end in `.conf`, because PostgreSQL ignores other files. Your own `postgresql_conf` needs `include_dir: "'conf.d'"` to read them |
 
 **`postgresql_cluster_reset: true` deletes all databases in the cluster, on every run.** Use it for one
-run and turn it off again.
+run and turn it off again. If a run stops after the drop, create the cluster with `pg_createcluster`
+before you run the role again.
 
 Example Playbook
 ----------------
@@ -67,7 +68,8 @@ Upgrading from an older version of this role
 4. The role generates `postgresql_locale`, and the default `lc_*` settings follow that variable. The
    play fails when the system does not know the locale.
 5. `postgresql_cluster_reset` works again, and the default directories follow
-   `postgresql_cluster_name`.
+   `postgresql_cluster_name`. Remove an empty `postgresql_cluster_name:` from your variables; that was
+   the old default.
 6. With `postgresql_server_install: false` the role no longer configures a server.
 
 Tests
