@@ -1,0 +1,43 @@
+---
+- name: Install only the client, from the system's own repository
+  hosts: all
+  become: true
+  vars:
+    postgresql_pgdg_repo: false
+    postgresql_server_install: false
+    postgresql_pkg_version: "{{ {'Ubuntu': '16', 'Debian': '17'}[ansible_facts['distribution']] }}"
+  tasks:
+    - name: Apply the role
+      ansible.builtin.include_role:
+        name: "{{ playbook_dir | dirname }}"
+
+    - name: List the installed packages
+      ansible.builtin.package_facts:
+
+    - name: Look for the PGDG repository
+      ansible.builtin.stat:
+        path: /etc/apt/sources.list.d/pgdg.sources
+      register: pgdg_source
+
+    - name: Check that only the client is installed, without PGDG
+      ansible.builtin.assert:
+        that:
+          - not pgdg_source.stat.exists
+          - ('postgresql-client-' ~ postgresql_pkg_version) in ansible_facts['packages']
+          - ('postgresql-' ~ postgresql_pkg_version) not in ansible_facts['packages']
+
+    - name: Make the apt cache fresh
+      ansible.builtin.file:
+        path: /var/lib/apt/lists
+        state: touch
+        mode: "0755"
+
+    - name: Preview the role again
+      ansible.builtin.include_role:
+        name: "{{ playbook_dir | dirname }}"
+        apply:
+          check_mode: true
+
+    - name: Check that no refresh of the apt cache is due
+      ansible.builtin.assert:
+        that: not postgresql_apt_cache.cache_updated

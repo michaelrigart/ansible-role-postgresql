@@ -1,39 +1,120 @@
 ---
+- name: Set up the PGDG repository
+  when: postgresql_pgdg_repo | bool
+  block:
+    - name: Remove the entry of older versions of this role
+      ansible.builtin.lineinfile:
+        path: /etc/apt/sources.list.d/apt_postgresql_org_pub_repos_apt.list
+        regexp: '^deb http://apt\.postgresql\.org/pub/repos/apt/ \S+-pgdg main \S+$'
+        state: absent
 
-- name: add APT key
-  apt_key:
-    url: https://www.postgresql.org/media/keys/ACCC4CF8.asc
-    id: ACCC4CF8
-  when: postgresql_pgdg_repo
+    - name: Read what is left of the old source file
+      ansible.builtin.stat:
+        path: /etc/apt/sources.list.d/apt_postgresql_org_pub_repos_apt.list
+      register: postgresql_old_source
 
-- name: add APT repository
-  apt_repository:
-    repo: 'deb http://apt.postgresql.org/pub/repos/apt/ {{ ansible_distribution_release }}-pgdg main {{ postgresql_pkg_version }}'
-  when: postgresql_pgdg_repo
+    - name: Remove the old source file when it is empty
+      ansible.builtin.file:
+        path: /etc/apt/sources.list.d/apt_postgresql_org_pub_repos_apt.list
+        state: absent
+      when: postgresql_old_source.stat.exists and postgresql_old_source.stat.size == 0
 
-- name: install postgresql server
-  apt:
-    pkg: 'postgresql-{{ postgresql_pkg_version }}'
+    - name: Install the packages the repository needs
+      ansible.builtin.apt:
+        name:
+          - ca-certificates
+          - python3-debian
+        state: present
+        update_cache: true
+        cache_valid_time: 3600
+
+    - name: Add the PGDG repository
+      ansible.builtin.deb822_repository:
+        name: pgdg
+        types: deb
+        uris: https://apt.postgresql.org/pub/repos/apt
+        suites: "{{ ansible_facts['distribution_release'] }}-pgdg"
+        components:
+          - main
+          - "{{ postgresql_pkg_version }}"
+        signed_by: https://www.postgresql.org/media/keys/ACCC4CF8.asc
+      register: postgresql_pgdg_source
+
+    - name: Look for the PGDG package index
+      ansible.builtin.find:
+        paths: /var/lib/apt/lists
+        patterns: "apt.postgresql.org_*_{{ ansible_facts['distribution_release'] }}-pgdg_main_binary-*_Packages*"
+      register: postgresql_pgdg_index
+
+- name: Refresh the apt cache
+  ansible.builtin.apt:
+    update_cache: true
+    cache_valid_time: "{{ 0 if postgresql_pgdg_stale else 3600 }}"
+  vars:
+    postgresql_pgdg_stale: >-
+      {{ postgresql_pgdg_repo | bool
+         and (postgresql_pgdg_source is changed or postgresql_pgdg_index.matched == 0) }}
+  register: postgresql_apt_cache
+  changed_when: false
+
+- name: Install the PostgreSQL server
+  ansible.builtin.apt:
+    name: "postgresql-{{ postgresql_pkg_version }}"
     state: present
-    update_cache: yes
-    cache_valid_time: 3600
-  when: postgresql_server_install
+  when: postgresql_server_install | bool
 
-- name: install postgresql client
-  apt:
-    pkg: 'postgresql-client-{{ postgresql_pkg_version }}'
+- name: Install the PostgreSQL client
+  ansible.builtin.apt:
+    name: "postgresql-client-{{ postgresql_pkg_version }}"
     state: present
-    update_cache: yes
-    cache_valid_time: 3600
-  when: postgresql_client_install
+  when: postgresql_client_install | bool
 
-- name: install postgresql extensions
-  apt:
-    pkg: '{{ item }}'
+- name: Install the PostgreSQL extensions
+  ansible.builtin.apt:
+    name: "{{ postgresql_extensions }}"
     state: present
-    update_cache: yes
-    cache_valid_time: 3600
-  with_items: '{{ postgresql_extensions }}'
-  when: postgresql_server_install
+  when: postgresql_server_install | bool
   notify: postgresql_restart
 
+- name: Set up the locale
+  when: postgresql_server_install | bool
+  block:
+    - name: Install the locales package
+      ansible.builtin.apt:
+        name: locales
+        state: present
+
+    - name: List the generated locales
+      ansible.builtin.command: locale -a
+      register: postgresql_locales
+      changed_when: false
+      check_mode: false
+
+    - name: Generate the missing locale
+      when: >-
+        postgresql_locale | lower | replace('-', '')
+        not in postgresql_locales.stdout | lower | replace('-', '') | split
+      block:
+        - name: Enable the locale
+          ansible.builtin.replace:
+            path: /etc/locale.gen
+            regexp: '(?i)^#\s*({{ postgresql_locale | replace("-", "") | map("regex_escape") | join("-?") }}\s.*)$'
+            replace: '\1'
+
+        - name: Generate the enabled locales
+          ansible.builtin.command: locale-gen --keep-existing
+          changed_when: true
+
+        - name: List the locales again
+          ansible.builtin.command: locale -a
+          register: postgresql_locales_after
+          changed_when: false
+          check_mode: false
+
+        - name: Check that the locale exists now
+          ansible.builtin.assert:
+            that: >-
+              postgresql_locale | lower | replace('-', '')
+              in postgresql_locales_after.stdout | lower | replace('-', '') | split
+            fail_msg: "/etc/locale.gen has no locale {{ postgresql_locale }}"
+          when: not ansible_check_mode

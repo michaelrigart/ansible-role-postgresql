@@ -1,0 +1,28 @@
+---
+- name: Check the default installation
+  hosts: all
+  become: true
+  tasks:
+    - name: Query the server
+      ansible.builtin.command:
+        argv:
+          - psql
+          - --tuples-only
+          - --no-align
+          - --command
+          - SELECT current_setting('server_version_num')::int / 10000, current_setting('lc_messages')
+      become: true
+      become_user: postgres
+      register: server
+      changed_when: false
+
+    - name: Look for the source file of older versions of the role
+      ansible.builtin.stat:
+        path: /etc/apt/sources.list.d/apt_postgresql_org_pub_repos_apt.list
+      register: old_source
+
+    - name: Check the server and the source file
+      ansible.builtin.assert:
+        that:
+          - server.stdout == '18|en_US.UTF-8'
+          - not old_source.stat.exists

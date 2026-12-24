@@ -1,0 +1,82 @@
+---
+- name: Reset a second cluster next to main
+  hosts: all
+  become: true
+  vars:
+    postgresql_cluster_name: reporting
+    postgresql_cluster_reset: true
+    postgresql_locale: nl_BE.UTF-8
+  pre_tasks:
+    - name: Stop main
+      ansible.builtin.service:
+        name: postgresql@18-main
+        state: stopped
+
+    - name: Keep main from starting on the same port
+      ansible.builtin.copy:
+        content: "manual\n"
+        dest: /etc/postgresql/18/main/start.conf
+        owner: postgres
+        group: postgres
+        mode: "0644"
+
+    - name: Read the files of main
+      ansible.builtin.find:
+        paths: /var/lib/postgresql/18/main
+        recurse: true
+        hidden: true
+        get_checksum: true
+      register: main_before
+
+    - name: Create the second cluster
+      ansible.builtin.command: pg_createcluster --start 18 reporting
+      changed_when: true
+
+    - name: Create a marker database in it
+      ansible.builtin.command: createdb --cluster 18/reporting marker
+      become: true
+      become_user: postgres
+      changed_when: true
+  roles:
+    - role: "{{ playbook_dir | dirname }}"
+  post_tasks:
+    - name: Query the new cluster
+      ansible.builtin.command:
+        argv:
+          - psql
+          - --cluster
+          - 18/reporting
+          - --tuples-only
+          - --no-align
+          - --command
+          - >-
+            SELECT (SELECT count(*) FROM pg_database WHERE datname = 'marker'),
+            current_setting('lc_messages'), datcollate,
+            current_setting('port'), current_setting('log_line_prefix')
+            FROM pg_database WHERE datname = 'postgres'
+      become: true
+      become_user: postgres
+      register: reporting
+      changed_when: false
+
+    - name: Read the files of main again
+      ansible.builtin.find:
+        paths: /var/lib/postgresql/18/main
+        recurse: true
+        hidden: true
+        get_checksum: true
+      register: main_after
+
+    - name: List the services
+      ansible.builtin.service_facts:
+
+    - name: Check both clusters
+      ansible.builtin.assert:
+        that:
+          - reporting.stdout == '0|nl_BE.UTF-8|nl_BE.UTF-8|5432|%t'
+          - main_before.matched > 0
+          - >-
+            main_after.files | items2dict(key_name='path', value_name='checksum')
+            == main_before.files | items2dict(key_name='path', value_name='checksum')
+          - ansible_facts['services']['postgresql@18-reporting.service']['state'] == 'running'
+          - ansible_facts['services']['postgresql@18-main.service']['state'] | default('absent') != 'running'
