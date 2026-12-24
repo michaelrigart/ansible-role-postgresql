@@ -81,6 +81,21 @@ echo "== A locale that is always there"
 play test.yml --tags package --extra-vars postgresql_locale=C.UTF-8
 unchanged
 
+echo "== Sources and locales that are not the role's, and another spelling of a locale"
+in_container sh -c '. /etc/os-release
+  printf "%s\n" "deb http://apt.postgresql.org/pub/repos/apt/ $VERSION_CODENAME-pgdg main 17" \
+    "deb https://example.org/debian stable main" \
+    > /etc/apt/sources.list.d/apt_postgresql_org_pub_repos_apt.list
+  localedef --inputfile fr_FR --charmap UTF-8 fr_FR.UTF-8'
+play test.yml --tags package --extra-vars postgresql_locale=de_DE.utf8
+in_container cat /etc/apt/sources.list.d/apt_postgresql_org_pub_repos_apt.list > "$log"
+[ "$(cat "$log")" = "deb https://example.org/debian stable main" ] || fail "the old source file holds: $(cat "$log")"
+in_container rm /etc/apt/sources.list.d/apt_postgresql_org_pub_repos_apt.list
+in_container locale -a > "$log"
+for locale in fr_FR.utf8 de_DE.utf8; do
+  grep -qx "$locale" "$log" || fail "the locale $locale is missing"
+done
+
 echo "== A locale the system does not know"
 status=0
 play test.yml --tags package --extra-vars postgresql_locale=xx_XX.UTF-8 || status=$?

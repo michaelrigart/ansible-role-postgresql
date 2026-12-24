@@ -64,7 +64,7 @@ Upgrading from an older version of this role
    `conf.d/<name>.j2`, which PostgreSQL ignores. Check them before you upgrade: an invalid setting
    stops the server at its next restart. The old `.j2` files stay, and are still ignored.
 3. The PGDG repository is now `/etc/apt/sources.list.d/pgdg.sources`, over https and with its own key.
-   The role removes the source file it used to write. The old key stays in apt's global keyring.
+   The role removes the entry it used to write. The old key stays in apt's global keyring.
 4. The role generates `postgresql_locale`, and the default `lc_*` settings follow that variable. The
    play fails when the system does not know the locale.
 5. `postgresql_cluster_reset` works again, and the default directories follow
