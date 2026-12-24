@@ -1,0 +1,20 @@
+---
+- name: Install PostgreSQL with an additional configuration file
+  hosts: all
+  become: true
+  vars:
+    postgresql_additional_confs:
+      - extra.conf
+  roles:
+    - role: "{{ playbook_dir | dirname }}"
+  post_tasks:
+    - name: Read the setting from the server
+      ansible.builtin.command: psql --tuples-only --no-align --command 'SHOW work_mem'
+      become: true
+      become_user: postgres
+      register: setting
+      changed_when: false
+
+    - name: Check that the server uses the file
+      ansible.builtin.assert:
+        that: setting.stdout == '8765kB'

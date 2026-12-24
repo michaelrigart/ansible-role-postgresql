@@ -74,4 +74,20 @@ play test.yml --extra-vars '{"postgresql_pkg_version": 18, "postgresql_cluster_r
 unchanged
 pgdg_has_server || fail "the package index was not restored"
 
+echo "== Additional configuration file"
+play extra_conf.yml
+
+echo "== A locale that is always there"
+play test.yml --tags package --extra-vars postgresql_locale=C.UTF-8
+unchanged
+
+echo "== A locale the system does not know"
+status=0
+play test.yml --tags package --extra-vars postgresql_locale=xx_XX.UTF-8 || status=$?
+[ "$status" -eq 2 ] || fail "expected the play to fail with status 2, got $status"
+grep -q 'xx_XX\.UTF-8' "$log" || fail "the failure does not name the locale"
+
+echo "== Reset of a second cluster"
+play reset.yml
+
 echo "run.sh: every case passed on $image"

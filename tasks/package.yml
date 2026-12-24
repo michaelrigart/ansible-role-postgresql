@@ -92,3 +92,17 @@
         - name: Generate the enabled locales
           ansible.builtin.command: locale-gen
           changed_when: true
+
+        - name: List the locales again
+          ansible.builtin.command: locale -a
+          register: postgresql_locales_after
+          changed_when: false
+          check_mode: false
+
+        - name: Check that the locale exists now
+          ansible.builtin.assert:
+            that: >-
+              postgresql_locale | lower | replace('-', '')
+              in postgresql_locales_after.stdout | lower | replace('-', '') | split
+            fail_msg: "/etc/locale.gen has no locale {{ postgresql_locale }}"
+          when: not ansible_check_mode

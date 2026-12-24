@@ -14,8 +14,6 @@
       - --stop
       - "{{ postgresql_pkg_version }}"
       - "{{ postgresql_cluster_name }}"
-  become: true
-  become_user: "{{ postgresql_admin_user }}"
   changed_when: true
   when: postgresql_cluster_reset | bool
 
@@ -23,6 +21,8 @@
   ansible.builtin.command:
     argv:
       - pg_createcluster
+      - --user
+      - "{{ postgresql_admin_user }}"
       - --start
       - --locale
       - "{{ postgresql_locale }}"
@@ -32,8 +32,6 @@
       - "{{ postgresql_data_directory }}"
       - "{{ postgresql_pkg_version }}"
       - "{{ postgresql_cluster_name }}"
-  become: true
-  become_user: "{{ postgresql_admin_user }}"
   changed_when: true
   when: postgresql_cluster_reset | bool
 
@@ -67,7 +65,7 @@
 - name: Write the additional configuration files
   ansible.builtin.template:
     src: "{{ item }}.j2"
-    dest: "{{ postgresql_conf_directory }}/conf.d/{{ item }}.j2"
+    dest: "{{ postgresql_conf_directory }}/conf.d/{{ item }}"
     owner: "{{ postgresql_admin_user }}"
     group: "{{ postgresql_admin_user }}"
     mode: "0640"

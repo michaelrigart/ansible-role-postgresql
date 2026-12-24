@@ -5,20 +5,20 @@ postgresql_client_install: true
 postgresql_pkg_version: '18'
 postgresql_extensions: []
 postgresql_ext_postgis_pkg_version:
-postgresql_data_directory: '/var/lib/postgresql/{{ postgresql_pkg_version }}/main'
+postgresql_data_directory: '/var/lib/postgresql/{{ postgresql_pkg_version }}/{{ postgresql_cluster_name }}'
 postgresql_admin_user: 'postgres'
 postgresql_cluster_name: main
 postgresql_cluster_reset: false
 postgresql_locale: 'en_US.UTF-8'
 postgresql_encoding: 'UTF-8'
-postgresql_conf_directory: '/etc/postgresql/{{ postgresql_pkg_version }}/main'
+postgresql_conf_directory: '/etc/postgresql/{{ postgresql_pkg_version }}/{{ postgresql_cluster_name }}'
 postgresql_service_state: started
 postgresql_service_enabled: true
 postgresql_conf:
-  data_directory: "'/var/lib/postgresql/{{ postgresql_pkg_version }}/main'"
+  data_directory: "'/var/lib/postgresql/{{ postgresql_pkg_version }}/{{ postgresql_cluster_name }}'"
   hba_file: "'{{ postgresql_conf_directory }}/pg_hba.conf'"
   ident_file: "'{{ postgresql_conf_directory }}/pg_ident.conf'"
-  external_pid_file: "'/var/run/postgresql/{{ postgresql_pkg_version }}-main.pid'"
+  external_pid_file: "'/var/run/postgresql/{{ postgresql_pkg_version }}-{{ postgresql_cluster_name }}.pid'"
   port: 5432
   max_connections: 100
   unix_socket_directories: "'/var/run/postgresql'"
@@ -31,10 +31,10 @@ postgresql_conf:
   log_timezone: "'localtime'"
   datestyle: "'iso, mdy'"
   timezone: "'localtime'"
-  lc_messages: "'en_US.UTF-8'"
-  lc_monetary: "'en_US.UTF-8'"
-  lc_numeric: "'en_US.UTF-8'"
-  lc_time: "'en_US.UTF-8'"
+  lc_messages: "'{{ postgresql_locale }}'"
+  lc_monetary: "'{{ postgresql_locale }}'"
+  lc_numeric: "'{{ postgresql_locale }}'"
+  lc_time: "'{{ postgresql_locale }}'"
   default_text_search_config: "'pg_catalog.english'"
   include_dir: "'conf.d'"
 postgresql_hba_conf:
