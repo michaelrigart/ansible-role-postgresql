@@ -16,7 +16,9 @@ What Michael signs, beyond syntax:
 - the role generates the locale in `postgresql_locale`, and the default `lc_*` settings follow it;
 - extra configuration files, cluster reset and client-only installs, broken today, start working;
 - CI runs lint and syntax check, and also the role itself on both systems, with the pinned
-  dependencies listed in the mandate.
+  dependencies listed in the mandate;
+- one exception to "no deprecation warnings": `ansible-lint` prints warnings about Ansible's own
+  `oneline` and `tree` plugins and the `cryptography` library. They appear for any role.
 
 ## Mandate
 - **Goal.** The role installs and configures a working PostgreSQL on Ubuntu 24.04 and Debian 13 with
@@ -24,8 +26,8 @@ What Michael signs, beyond syntax:
 - **Done when.**
   1. `tests/run.sh ubuntu:24.04` and `tests/run.sh debian:13` pass every case under Tests.
   2. `ansible-playbook --syntax-check -i tests/inventory tests/test.yml` and `ansible-lint` exit 0,
-     and neither the syntax check nor the runs of item 1 print a deprecation warning. (ansible-lint
-     prints two about Ansible's own `oneline` and `tree` plugins; they are not about the role.)
+     and neither the syntax check nor the runs of item 1 print a deprecation warning. For
+     `ansible-lint`, the exception in the Summary holds; its rules on deprecated use do not.
   3. A GitHub Actions workflow runs items 1 and 2 on every pull request, and is green on this one.
   4. The README names every change in behaviour listed below.
 - **May touch.** Only `michaelrigart/ansible-role-postgresql`, on `feat/modernize`. No sibling role,
@@ -43,8 +45,8 @@ What Michael signs, beyond syntax:
     tests follow each system's updates.
 - **Pre-authorised actions.** None. Pushing the branch and opening the PR are not stops.
 - **Decisions I expect to make without you.**
-  1. systemd does not start in a container on GitHub's runner: I change the container flags. If that
-     cannot work, CI keeps lint and syntax check, the container runs stay local, and the PR says so.
+  1. systemd does not start in a container on GitHub's runner: I change the container flags or how the
+     job starts it. The runs on both systems stay in CI.
   2. PostgreSQL 18 rejects a default setting: I change that one default and name it in the README.
   3. `ansible-lint` wants a public variable or the handler topic renamed: I keep the name and
      silence that rule on that line.
@@ -67,6 +69,11 @@ containers:
 - A cluster created by the `postgres` user, as the reset does, runs outside its systemd unit. The
   unit ends up `failed`, and later restarts do not reach the server. Created by root, the unit owns
   it.
+- The Debian packages create a cluster only when the host has none. On a host with a 9.4 cluster,
+  installing 18 adds no `/etc/postgresql/18/main`, and the role stops when it writes its configuration
+  there. The old cluster keeps running.
+- The default directories say `main` whatever `postgresql_cluster_name` is, so resetting another
+  cluster would drop it and then recreate it in the directory of `main`.
 - With `postgresql_server_install: false` the role still configures a server that is not there.
 - `tests/test.yml` finds the role by the directory name `ansible-role-postgresql`. In a checkout with
   another name it silently tests a different copy, or none.
@@ -90,21 +97,23 @@ they do now. All modules use their full `ansible.builtin` names. Flags go throug
    not find `postgresql-18`.
 3. Install the server, client and extensions as now; extensions in one transaction, not one by one.
 4. When the server is installed: install `locales`, and when `locale -a` lacks `postgresql_locale`,
-   uncomment it in `/etc/locale.gen` and run `locale-gen`. An entry in that file survives upgrades of
+   uncomment it in `/etc/locale.gen` and run `locale-gen`. The comparison ignores case and the hyphen
+   in the encoding, because `locale -a` prints `en_US.utf8` for `en_US.UTF-8`. An entry in that file survives upgrades of
    the `locales` package; one made with `localedef` does not.
 
 **Configuration** (`tasks/configuration.yml`) and the service task run only when
 `postgresql_server_install` is true.
-- The reset runs as root, so that systemd owns the new cluster. `postgresql_cluster_name` defaults to
-  `main`, which the default directories already assume. The reset stays off by default. When on, it
+- The reset runs as root, so that systemd owns the new cluster. It stays off by default. When on, it
   still drops and recreates the cluster on every run; the README says so in bold.
 - An entry `foo.conf` in `postgresql_additional_confs` renders `foo.conf.j2` to `conf.d/foo.conf`.
   The README says that names end in `.conf`.
 - `postgresql.conf.j2` sorts the settings with `dictsort`; the output is the same as before.
 
-**Defaults.** `postgresql_pkg_version: '18'`, `postgresql_cluster_name: main`,
-`postgresql_cluster_reset: false`, and the four `lc_*` settings use `postgresql_locale`. Everything
-else keeps its value, `md5` in `pg_hba.conf` included: it also accepts SCRAM passwords.
+**Defaults.** `postgresql_pkg_version: '18'`, `postgresql_cluster_name: main` and
+`postgresql_cluster_reset: false`. The default data and configuration directories, `data_directory`
+and `external_pid_file` use `postgresql_cluster_name` where they said `main`, so a reset of another
+cluster never touches `main`. The four `lc_*` settings use `postgresql_locale`. Everything else keeps
+its value, `md5` in `pg_hba.conf` included: it also accepts SCRAM passwords.
 
 **Handler.** Renamed for the linter, with `listen: postgresql_restart`, so that playbooks that notify
 the old name keep working.
@@ -118,13 +127,16 @@ system. Package versions live in `tests/requirements.txt`, used by both.
 
 ## Changes in behaviour (also in the README)
 
-1. The default version is 18. A host that never set `postgresql_pkg_version` gets a second, empty
-   cluster beside its 9.4 one: set the version to stay on it.
+1. The default version is 18. On a host that has a cluster of another version and never set
+   `postgresql_pkg_version`, the play installs the packages of 18 and then fails, and the old cluster
+   keeps running. Set the version to stay on it. To move, create or upgrade the cluster yourself, and
+   do not leave two clusters on port 5432: which one starts is then a matter of chance.
 2. The PGDG source is `/etc/apt/sources.list.d/pgdg.sources`, over https and with its own key. The old
    entry is removed. The old key in apt's global keyring stays.
 3. The role generates `postgresql_locale`, and the default `lc_*` settings follow that variable.
 4. Files in `postgresql_additional_confs` now take effect. Old `conf.d/*.j2` files stay, unread.
-5. Cluster reset works, and wipes the cluster on every run while it is on.
+5. Cluster reset works, and wipes the cluster on every run while it is on. The default directories
+   follow `postgresql_cluster_name`.
 6. `postgresql_server_install: false` leaves server configuration and service alone.
 
 ## Tests
@@ -139,7 +151,7 @@ warning. In one container, in order:
 | Defaults, with an old `.list` file in place | PostgreSQL 18 answers a query, `lc_messages` is `en_US.UTF-8`, the old file is gone and `apt-get update` prints no warning |
 | Same playbook again | the recap says `changed=0` |
 | `postgresql_additional_confs: [extra.conf]` | `SHOW work_mem` gives the value from that file |
-| `postgresql_cluster_reset: true`, with a marker database | the marker is gone, the collation is `en_US.UTF-8`, `postgresql@18-main` is active and the server uses the role's configuration |
+| Reset of a second cluster `reporting` that holds a marker database, with `postgresql_locale: nl_BE.UTF-8` and `main` stopped | the marker is gone, the data of `main` is untouched, `lc_messages` and the collation are `nl_BE.UTF-8`, `postgresql@18-reporting` is active and runs the role's configuration |
 
 `tests/test.yml` stays the default playbook and finds the role from its own location, so that it works
 in any checkout directory.
@@ -163,8 +175,8 @@ in any checkout directory.
 
 ## Risks
 
-- **Existing hosts that relied on the 9.4 default** get a second cluster. Caught only by reading the
-  README, so it is its first upgrade note.
+- **Existing hosts that relied on the 9.4 default** fail on their next run, before the role touches the
+  old cluster. The README's first upgrade note says what to set.
 - **`conf.d` files that never applied now do.** An invalid one stops the server at the next restart.
   This is the second upgrade note.
 - **PGDG or Docker Hub is unreachable:** CI fails without a fault in the role; a rerun settles it.
