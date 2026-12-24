@@ -182,7 +182,7 @@ in any checkout directory.
 
 ## Decisions made without you
 
-1. **One PR, although the change is larger than estimated.** It is 331 lines of non-test code (229 added,
+1. **One PR, although the change is larger than estimated.** It is 343 lines of non-test code (241 added,
    102 deleted) against an estimate of about 220, just past the half-again mark where a split is due.
    The options were to split it, for example the reset, extra files and locale after the first commit, or
    to keep one PR. I kept one: the overrun is small, a first PR alone would document features that are
