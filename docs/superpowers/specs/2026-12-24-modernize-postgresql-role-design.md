@@ -1,7 +1,8 @@
 # Modernize the PostgreSQL role
 
 **Status:** In progress
-**Sign-off:** pending
+**Sign-off:** Michael, 2026-12-24, asked to sign the spec and its mandate: "I follow your
+recommendations"
 **Size:** about 220 lines of non-test code, added plus deleted: `tasks/`, `defaults/`, `handlers/`,
 `meta/`, `templates/` and one workflow, all small files that are mostly rewritten. Tests add about
 130 lines.
