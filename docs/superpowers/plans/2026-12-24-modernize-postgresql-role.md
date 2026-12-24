@@ -75,8 +75,9 @@ systemd container per system and runs small playbooks in it; CI calls the same s
 - [ ] **Step 2: Write the cases**, in this order in `run.sh`:
   1. `client_only.yml`: `postgresql_pgdg_repo: false`, `postgresql_server_install: false`, version 16 on
      Ubuntu and 17 on Debian. Assert that `package_facts` has `postgresql-client-<version>` and no
-     `postgresql-<version>`. Run it a second time: the modification time of
-     `/var/cache/apt/pkgcache.bin` stays the same, so a fresh cache is not refreshed without PGDG.
+     `postgresql-<version>`. A second play in the same file applies the role again with the same
+     variables and asserts that `postgresql_apt_cache.cache_updated`, which the role registers on its
+     refresh task, is `false`. Forcing `cache_valid_time: 0` once must break this assertion.
   2. Write the old source file `apt_postgresql_org_pub_repos_apt.list` with the line the old role wrote,
      then `test.yml` (defaults), then `verify.yml`: `psql` as `postgres` gives major version `18` and
      `lc_messages` `en_US.UTF-8`; the old file does not exist. `apt-get update` prints no `W:` line.
