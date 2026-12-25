@@ -11,7 +11,7 @@ in `michaelrigart/ansible-role-aliases`, signed in `609a894`; this is step 4, po
 `feat/standard-ci-2` there, keeps the lint rules that the shared profile leaves out. The canonical files are
 those of the aliases tag `v1.0.0`.
 
-**Status:** In progress
+**Status:** Implemented by the pull request from `feat/standard-ci`; Task 4 runs on that pull request
 
 ## What is special here
 
@@ -44,12 +44,12 @@ those of the aliases tag `v1.0.0`.
 
 **Files:** create `tests/lint.sh`, `.ansible-lint`; modify `tests/requirements.txt`
 
-- [ ] **Step 1:** Copy the three files from aliases.
-- [ ] **Step 2:** `tests/lint.sh` exits 0, with the profile of `.ansible-lint`.
-- [ ] **Step 3:** Run it with a stand-in `ansible-lint` first on the `PATH` that exits 0, so that only the
+- [x] **Step 1:** Copy the three files from aliases.
+- [x] **Step 2:** `tests/lint.sh` exits 0, with the profile of `.ansible-lint`.
+- [x] **Step 3:** Run it with a stand-in `ansible-lint` first on the `PATH` that exits 0, so that only the
   syntax check can fail: exit 0 as it is, and non-zero with an unknown play key in `tests/verify.yml`,
   which today's syntax check does not read. Restore it.
-- [ ] **Step 4:** Commit: `Lint every test playbook with the shared settings`
+- [x] **Step 4:** Commit: `Lint every test playbook with the shared settings`
 
 ## Task 2: Split the tests between host and container
 
@@ -60,20 +60,20 @@ those of the aliases tag `v1.0.0`.
 **Interfaces:** `tests/run.sh <image>` runs on the host and exits 0 only when every case passes in a fresh
 container of that image. Without an image it prints its usage and fails.
 
-- [ ] **Step 1:** Move the cases and their helpers to `tests/cases.sh`, without `docker exec`. `play` keeps
+- [x] **Step 1:** Move the cases and their helpers to `tests/cases.sh`, without `docker exec`. `play` keeps
   the exit status of `ansible-playbook`. A `[DEPRECATION WARNING]` or `DeprecationWarning` ends the run
   as a failure whatever that status is, so also in the case that expects its play to fail.
-- [ ] **Step 2:** `run.sh` builds the image, starts the container under a name of its own, waits for
+- [x] **Step 2:** `run.sh` builds the image, starts the container under a name of its own, waits for
   systemd, runs `tests/cases.sh` in it and removes it, also after a failure.
-- [ ] **Step 3:** For `debian:13`, before it starts a container, `run.sh` runs
+- [x] **Step 3:** For `debian:13`, before it starts a container, `run.sh` runs
   `ansible-lint --offline --config-file /dev/null` with `ANSIBLE_DEPRECATION_WARNINGS=true`. A finding fails
   it, and so does a line with the pattern of `tests/lint.sh` that is not one of the two exceptions.
-- [ ] **Step 4:** `bash -n` and `shellcheck` pass for the three scripts, `tests/lint.sh` passes, and
+- [x] **Step 4:** `bash -n` and `shellcheck` pass for the three scripts, `tests/lint.sh` passes, and
   `run.sh` without an image prints its usage and fails. The cases in `cases.sh` differ from today's only
   by the dropped `in_container`. With a stand-in `docker` that only fails: a play with
   `strategy: free` in `tests/` (rule `run-once`) passes `tests/lint.sh`, and stops `run.sh debian:13` before
   it calls `docker`. Remove it.
-- [ ] **Step 5:** Commit: `Run the test cases inside the container`
+- [x] **Step 5:** Commit: `Run the test cases inside the container`
 
 ## Task 3: The workflow
 
@@ -81,10 +81,10 @@ container of that image. Without an image it prints its usage and fails.
 
 **Files:** modify `.github/workflows/ci.yml`
 
-- [ ] **Step 1:** Copy the file from aliases. `git hash-object` gives the same id in both repositories for
+- [x] **Step 1:** Copy the file from aliases. `git hash-object` gives the same id in both repositories for
   each of the three canonical files.
-- [ ] **Step 2:** `tests/lint.sh` passes with it.
-- [ ] **Step 3:** Commit: `Run the standard CI and publish from a version tag`
+- [x] **Step 2:** `tests/lint.sh` passes with it.
+- [x] **Step 3:** Commit: `Run the standard CI and publish from a version tag`
 
 ## Task 4: On GitHub
 
