@@ -39,9 +39,10 @@ files are those on `feat/standard-ci` there, or on its `main` once merged.
 **Files:** create `tests/lint.sh`, `.ansible-lint`; modify `tests/requirements.txt`
 
 - [ ] **Step 1:** Copy the three files from aliases.
-- [ ] **Step 2:** `tests/lint.sh` exits 0 with `Profile 'production' was required, and it passed`.
-- [ ] **Step 3:** With an unknown play key in `tests/verify.yml`, which today's CI does not check for
-  syntax, it exits non-zero. Restore it.
+- [ ] **Step 2:** `tests/lint.sh` exits 0, with the profile of `.ansible-lint`.
+- [ ] **Step 3:** Run it with a stand-in `ansible-lint` first on the `PATH` that exits 0, so that only the
+  syntax check can fail: exit 0 as it is, and non-zero with an unknown play key in `tests/verify.yml`,
+  which today's syntax check does not read. Restore it.
 - [ ] **Step 4:** Commit: `Lint every test playbook with the shared settings`
 
 ## Task 2: Split the tests between host and container
@@ -54,14 +55,15 @@ files are those on `feat/standard-ci` there, or on its `main` once merged.
 container of that image. Without an image it prints its usage and fails.
 
 - [ ] **Step 1:** Move the cases and their helpers to `tests/cases.sh`, without `docker exec`. `play` keeps
-  the exit status of `ansible-playbook`, and fails on `[DEPRECATION WARNING]` or `DeprecationWarning`.
+  the exit status of `ansible-playbook`. A `[DEPRECATION WARNING]` or `DeprecationWarning` ends the run
+  as a failure whatever that status is, so also in the case that expects its play to fail.
 - [ ] **Step 2:** `run.sh` builds the image, starts the container under a name of its own, waits for
   systemd, runs `tests/cases.sh` in it and removes it, also after a failure.
 - [ ] **Step 3:** Run it for `ubuntu:24.04` and `debian:13`, one after the other: both exit 0 with
   `every case passed`, and no container is left.
 - [ ] **Step 4:** Show that it can fail, each time restored: a wrong locale expected in `cases.sh`, a wrong
-  value expected in `extra_conf.yml`, and a play that prints a deprecation warning each make `run.sh`
-  exit non-zero and leave no container. Without an image: usage, non-zero.
+  value expected in `extra_conf.yml`, and a deprecation warning in only the play with the unknown locale
+  each make `run.sh` exit non-zero and leave no container. Without an image: usage, non-zero.
 - [ ] **Step 5:** Commit: `Run the test cases inside the container`
 
 ## Task 3: The workflow
