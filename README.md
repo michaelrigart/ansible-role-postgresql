@@ -78,8 +78,9 @@ Upgrading from an older version of this role
 Tests
 -----
 
-With Docker running, `tests/run.sh ubuntu:24.04` and `tests/run.sh debian:13` apply the role in a
-clean container and check the result.
+Install the tools with `pip install -r tests/requirements.txt`. `tests/lint.sh` checks the playbooks and
+the role. With Docker running, `tests/run.sh ubuntu:24.04` and `tests/run.sh debian:13` apply the role in
+a clean container and check the result.
 
 License
 -------

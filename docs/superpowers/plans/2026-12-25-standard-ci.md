@@ -24,10 +24,12 @@ those of the aliases tag `v1.0.0`.
 - Today's `ansible-lint` runs without a profile. The shared profile switches off five rules that ran until
   now (`args`, `complexity`, `event-query`, `loop-var-prefix`, `run-once`). `tests/run.sh` therefore also
   runs today's command for `debian:13`, and keeps the two exceptions for that run only. That command has no
-  `--strict`, so `args` and `complexity` only warn, as they do today; the other three fail.
+  `--strict`, so `args` and `complexity` only warn, and `loop-var-prefix` does nothing without its option,
+  both as today. `event-query` and `run-once` fail.
 - The five YAML files in `tests/` are all playbooks and stay where they are.
 - The tests use no collections, so `ansible` is not added.
-- `meta/main.yml` has the namespace and the README has the lower-case name already.
+- `meta/main.yml` has the namespace and the README has the lower-case name already. The README's test section
+  names `tests/requirements.txt`, because `run.sh` now needs the linter on the host.
 
 ## Global constraints
 
