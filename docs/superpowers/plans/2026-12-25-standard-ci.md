@@ -1,0 +1,105 @@
+# Standard CI for the postgresql role
+
+> **For agentic workers:** the line's own session does these tasks in order (superpowers:executing-plans);
+> they are small and build on each other. Steps use checkboxes for tracking.
+
+**Goal:** the postgresql role runs the standard CI, loses no system or check of today, and is ready to
+publish from a version tag.
+
+**Spec:** [One standard CI and Galaxy release for the 26 roles](https://github.com/michaelrigart/ansible-role-aliases/blob/609a894b6ab9e0be755699931f11b58093425dab/docs/superpowers/specs/2026-12-25-standard-ci-design.md)
+in `michaelrigart/ansible-role-aliases`, signed in `609a894`; this is step 4, postgresql. The canonical
+files are those on `feat/standard-ci` there, or on its `main` once merged.
+
+**Status:** In progress
+
+## What is special here
+
+- `tests/run.sh` already takes an image, but it mixes the host's work with the cases: it calls every case
+  through `docker exec`. The host keeps the image build, the systemd container and the wait for systemd.
+  The cases move to `tests/cases.sh`.
+- `tests/check.sh` fails a command on a deprecation warning and lets two known warnings through. Neither
+  appears with the pinned versions, so the exceptions go. `tests/lint.sh` does the check for the syntax
+  check and the linter, and `tests/cases.sh` for every play.
+- The five YAML files in `tests/` are all playbooks and stay where they are.
+- The tests use no collections, so `ansible` is not added.
+- `meta/main.yml` has the namespace and the README has the lower-case name already.
+
+## Global constraints
+
+- `ci.yml`, `tests/lint.sh` and `.ansible-lint` equal those of aliases, byte for byte.
+- `ansible-core==2.21.7`, `ansible-lint==26.11.1`, `cryptography==50.0.2`. No other dependency.
+- `tasks`, `handlers`, `templates` and `defaults` do not change.
+- Every case, assertion and message of today's `run.sh` stays.
+- Containers and images have `postgresql` in their name. Nothing pushes a tag.
+
+## Task 1: Lint with the shared settings
+
+**Depends on:** nothing
+
+**Files:** create `tests/lint.sh`, `.ansible-lint`; modify `tests/requirements.txt`
+
+- [ ] **Step 1:** Copy the three files from aliases.
+- [ ] **Step 2:** `tests/lint.sh` exits 0 with `Profile 'production' was required, and it passed`.
+- [ ] **Step 3:** With an unknown play key in `tests/verify.yml`, which today's CI does not check for
+  syntax, it exits non-zero. Restore it.
+- [ ] **Step 4:** Commit: `Lint every test playbook with the shared settings`
+
+## Task 2: Split the tests between host and container
+
+**Depends on:** Task 1 (`tests/requirements.txt`, which the test image installs)
+
+**Files:** modify `tests/run.sh`; create `tests/cases.sh`; delete `tests/check.sh`
+
+**Interfaces:** `tests/run.sh <image>` runs on the host and exits 0 only when every case passes in a fresh
+container of that image. Without an image it prints its usage and fails.
+
+- [ ] **Step 1:** Move the cases and their helpers to `tests/cases.sh`, without `docker exec`. `play` keeps
+  the exit status of `ansible-playbook`, and fails on `[DEPRECATION WARNING]` or `DeprecationWarning`.
+- [ ] **Step 2:** `run.sh` builds the image, starts the container under a name of its own, waits for
+  systemd, runs `tests/cases.sh` in it and removes it, also after a failure.
+- [ ] **Step 3:** Run it for `ubuntu:24.04` and `debian:13`, one after the other: both exit 0 with
+  `every case passed`, and no container is left.
+- [ ] **Step 4:** Show that it can fail, each time restored: a wrong locale expected in `cases.sh`, a wrong
+  value expected in `extra_conf.yml`, and a play that prints a deprecation warning each make `run.sh`
+  exit non-zero and leave no container. Without an image: usage, non-zero.
+- [ ] **Step 5:** Commit: `Run the test cases inside the container`
+
+## Task 3: The workflow
+
+**Depends on:** Tasks 1 and 2 (it calls both scripts)
+
+**Files:** modify `.github/workflows/ci.yml`
+
+- [ ] **Step 1:** Copy the file from aliases. `git hash-object` gives the same id in both repositories for
+  each of the three canonical files.
+- [ ] **Step 2:** `tests/lint.sh` passes with it.
+- [ ] **Step 3:** Commit: `Run the standard CI and publish from a version tag`
+
+## Task 4: On GitHub
+
+**Depends on:** Tasks 1 to 3, the final review and Codex's approval
+
+- [ ] **Step 1:** Compare the canonical files with aliases again. If they changed, copy them and review
+  again.
+- [ ] **Step 2:** Push the branch and open the PR with the table below, on hold until aliases `v1.0.0` is
+  published and the files still match. `lint`, both `role` jobs and `ci` are green; `publish` is skipped.
+
+## Old and new
+
+| Today | Where it runs now |
+|---|---|
+| Syntax check of `tests/test.yml` | `tests/lint.sh`, every playbook in `tests/` |
+| `ansible-lint` with its default settings | `tests/lint.sh`, profile `production`, `strict`, offline |
+| No deprecation warning in either, apart from two known ones | the same, without exceptions |
+| `ubuntu:24.04` and `debian:13` | the same |
+| Client only, without PGDG, and no refresh of a fresh apt cache | `tests/cases.sh`, unchanged |
+| Defaults over an older version's source file, the server's version and locale, a clean `apt-get update` | the same |
+| A second run changes nothing | the same |
+| String flag, unquoted version, and a lost package index that comes back | the same |
+| Additional configuration file | the same |
+| A locale that is always there | the same |
+| Sources and locales that are not the role's, and another spelling of a locale | the same |
+| An unknown locale fails and is named | the same |
+| Reset of a second cluster, `main` untouched | the same |
+| No deprecation warning in any play, apart from two known ones | the same, without exceptions |
+| On pull requests and pushes to `main` | the same, and on version tags |
