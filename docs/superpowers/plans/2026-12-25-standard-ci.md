@@ -30,7 +30,8 @@ files are those on `feat/standard-ci` there, or on its `main` once merged.
 - `ansible-core==2.21.7`, `ansible-lint==26.11.1`, `cryptography==50.0.2`. No other dependency.
 - `tasks`, `handlers`, `templates` and `defaults` do not change.
 - Every case, assertion and message of today's `run.sh` stays.
-- Containers and images have `postgresql` in their name. Nothing pushes a tag.
+- The role tests run only in GitHub's CI, on the pull request. Locally only checks without a container run.
+- Nothing pushes a tag.
 
 ## Task 1: Lint with the shared settings
 
@@ -59,12 +60,10 @@ container of that image. Without an image it prints its usage and fails.
   as a failure whatever that status is, so also in the case that expects its play to fail.
 - [ ] **Step 2:** `run.sh` builds the image, starts the container under a name of its own, waits for
   systemd, runs `tests/cases.sh` in it and removes it, also after a failure.
-- [ ] **Step 3:** Run it for `ubuntu:24.04` and `debian:13`, one after the other: both exit 0 with
-  `every case passed`, and no container is left.
-- [ ] **Step 4:** Show that it can fail, each time restored: a wrong locale expected in `cases.sh`, a wrong
-  value expected in `extra_conf.yml`, and a deprecation warning in only the play with the unknown locale
-  each make `run.sh` exit non-zero and leave no container. Without an image: usage, non-zero.
-- [ ] **Step 5:** Commit: `Run the test cases inside the container`
+- [ ] **Step 3:** `bash -n` and `shellcheck` pass for the three scripts, `tests/lint.sh` passes, and
+  `run.sh` without an image prints its usage and fails. The cases in `cases.sh` differ from today's only
+  by the dropped `in_container`.
+- [ ] **Step 4:** Commit: `Run the test cases inside the container`
 
 ## Task 3: The workflow
 
@@ -85,6 +84,12 @@ container of that image. Without an image it prints its usage and fails.
   again.
 - [ ] **Step 2:** Push the branch and open the PR with the table below, on hold until aliases `v1.0.0` is
   published and the files still match. `lint`, both `role` jobs and `ci` are green; `publish` is skipped.
+  Both `role` logs show `every case passed`.
+- [ ] **Step 3:** Push one commit that expects a wrong locale in `cases.sh`: both `role` jobs and `ci` turn
+  red on that case.
+- [ ] **Step 4:** Push one commit in its place that makes only the play with the unknown locale print a
+  deprecation warning: both `role` jobs turn red on the warning. Then put the branch back on the reviewed
+  head with `--force-with-lease`, and wait for green.
 
 ## Old and new
 
