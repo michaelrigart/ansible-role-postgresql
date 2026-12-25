@@ -4,13 +4,13 @@ set -euo pipefail
 image=${1:?usage: tests/run.sh <image>}
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 tag="ansible-role-postgresql-test:${image//[:\/]/-}"
-container="ansible-role-postgresql-test-$$"
+container=
 allowed='\[DEPRECATION WARNING\]: (oneline|tree) has been deprecated|CryptographyDeprecationWarning:? DSA is deprecated'
 log=$(mktemp "${TMPDIR:-/tmp}/run.XXXXXX")
 
 cleanup() {
   rm -f "$log"
-  docker rm --force "$container" >/dev/null 2>&1 || true
+  if [ -n "$container" ]; then docker rm --force "$container" >/dev/null; fi
 }
 trap cleanup EXIT
 
@@ -27,8 +27,8 @@ if [[ $image == debian:13 ]]; then
 fi
 
 docker build --quiet --build-arg "BASE=$image" --tag "$tag" "$root/tests"
-docker run --detach --name "$container" --privileged --cgroupns=private --tmpfs /run --tmpfs /tmp \
-  --volume "$root:/role:ro" "$tag"
+container=$(docker run --detach --name "ansible-role-postgresql-test-$$" --privileged --cgroupns=private \
+  --tmpfs /run --tmpfs /tmp --volume "$root:/role:ro" "$tag")
 
 for _ in $(seq 30); do
   state=$(docker exec "$container" systemctl is-system-running 2>/dev/null || true)
